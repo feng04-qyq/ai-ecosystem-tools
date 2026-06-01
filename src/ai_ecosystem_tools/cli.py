@@ -8,8 +8,13 @@ from ai_ecosystem_tools.catalog import load_catalog
 from ai_ecosystem_tools.evalkit import build_eval_cases
 from ai_ecosystem_tools.rag import collect_paths, load_chunks, search
 from ai_ecosystem_tools.rendering import print_csv, print_json, print_table
-from ai_ecosystem_tools.scoring import rank_models
+from ai_ecosystem_tools.scoring import rank_models, shortlist_assessment
 from ai_ecosystem_tools.workflow import build_adoption_plan
+
+RAG_SEARCH_LIMITATIONS = (
+    "rag-search is lightweight lexical search, not production-grade support search.",
+    "It does not perform semantic retrieval, reranking, or permission filtering.",
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -241,12 +246,14 @@ def cmd_choose_model(args: argparse.Namespace) -> int:
     catalog = load_catalog()
     task = catalog.get_task(args.task)
     ranked = rank_models(catalog.models, task, limit=args.limit)
+    assessment = shortlist_assessment(ranked, task)
     rows = [
         {
             "rank": index,
             "model": score.model.id,
             "provider": score.model.provider_name,
             "score": score.score,
+            "confidence_percent": score.confidence_percent,
             "quality": score.model.quality_tier,
             "latency": score.model.latency_tier,
             "matched_strengths": ",".join(score.matched_strengths),
@@ -256,18 +263,25 @@ def cmd_choose_model(args: argparse.Namespace) -> int:
         for index, score in enumerate(ranked, start=1)
     ]
     if args.format == "json":
-        print_json({"task": task.__dict__, "recommendations": rows})
+        print_json({"task": task.__dict__, "assessment": assessment, "recommendations": rows})
     elif args.format == "csv":
         print_csv(rows)
     else:
         print(f"Task: {task.label}")
         print(f"Note: {task.notes}")
+        print(
+            "Shortlist confidence: "
+            f"{assessment['confidence_percent']}% "
+            f"(cap {assessment['confidence_cap']}%; {assessment['scope']})"
+        )
+        print(f"Limit: {assessment['limitations'][0]}")
         print_table(
             [
                 "Rank",
                 "Model",
                 "Provider",
                 "Score",
+                "Confidence",
                 "Quality",
                 "Latency",
                 "Matched strengths",
@@ -279,6 +293,7 @@ def cmd_choose_model(args: argparse.Namespace) -> int:
                     row["model"],
                     row["provider"],
                     row["score"],
+                    f"{row['confidence_percent']}%",
                     row["quality"],
                     row["latency"],
                     row["matched_strengths"] or "-",
@@ -366,12 +381,21 @@ def cmd_rag_search(args: argparse.Namespace) -> int:
                 "query": args.query,
                 "searched_files": len(paths),
                 "chunks": len(chunks),
+                "confidence": _rag_confidence(paths, chunks, rows),
                 "hits": rows,
                 "next_step": _rag_next_step(paths, rows),
+                "limitations": list(RAG_SEARCH_LIMITATIONS),
             }
         )
     else:
         print(f"Searched {len(paths)} files, {len(chunks)} chunks")
+        confidence = _rag_confidence(paths, chunks, rows)
+        print(
+            "Lexical evidence confidence: "
+            f"{confidence['confidence_percent']}% "
+            f"(cap {confidence['confidence_cap']}%; {confidence['scope']})"
+        )
+        print(f"Limit: {RAG_SEARCH_LIMITATIONS[0]}")
         if rows:
             print_table(
                 ["Path", "Chunk", "Score", "Snippet"],
@@ -410,15 +434,32 @@ def cmd_plan(args: argparse.Namespace) -> int:
     print(f"AI adoption plan: {plan['feature']}")
     print(f"Task: {plan['task']['label']}")
     print(f"Pain points: {', '.join(plan['task']['pain_points']) or '-'}")
+    print(
+        "Readiness confidence: "
+        f"{plan['readiness']['confidence_percent']}% "
+        f"(cap {plan['readiness']['confidence_cap']}%; {plan['readiness']['scope']})"
+    )
+    print(f"Limit: {plan['limitations'][0]}")
     print()
     print_table(
-        ["Rank", "Model", "Provider", "Score", "Daily USD", "Monthly USD", "Budget", "Cautions"],
+        [
+            "Rank",
+            "Model",
+            "Provider",
+            "Score",
+            "Confidence",
+            "Daily USD",
+            "Monthly USD",
+            "Budget",
+            "Cautions",
+        ],
         [
             [
                 index,
                 row["model"],
                 row["provider"],
                 row["score"],
+                f"{row['confidence_percent']}%",
                 _money_label(row["daily_usd"]),
                 _money_label(row["monthly_usd"]),
                 row["budget_status"],
@@ -436,6 +477,11 @@ def cmd_plan(args: argparse.Namespace) -> int:
     print_table(
         ["Step", "Command", "Why"],
         [[row["step"], row["command"], row["why"]] for row in plan["next_commands"]],
+    )
+    print()
+    print_table(
+        ["Required validation"],
+        [[item] for item in plan["readiness"]["required_next_validation"]],
     )
     if evidence:
         print()
@@ -464,6 +510,38 @@ def _rag_next_step(paths: list[Path], rows: list[dict[str, object]]) -> str:
     if not rows:
         return "No hits found. Try a broader query or index the missing source docs."
     return "Review snippets, then convert the strongest source gaps into evalkit cases."
+
+
+def _rag_confidence(
+    paths: list[Path],
+    chunks: list[object],
+    rows: list[dict[str, object]],
+) -> dict[str, object]:
+    cap = 70
+    if not paths:
+        percent = 0
+        basis = ["no files matched the requested path and extensions"]
+    elif not rows:
+        percent = 25
+        basis = [
+            f"searched {len(paths)} files and {len(chunks)} chunks",
+            "no lexical matches were found",
+        ]
+    else:
+        best_score = max(float(row["score"]) for row in rows)
+        percent = min(cap, 35 + min(round(best_score * 40), 25) + min(len(rows) * 5, 10))
+        basis = [
+            f"searched {len(paths)} files and {len(chunks)} chunks",
+            f"returned {len(rows)} lexical hits",
+            "confidence is capped below production search because no semantic retrieval, "
+            "reranking, or permission filtering is performed",
+        ]
+    return {
+        "confidence_percent": percent,
+        "confidence_cap": cap,
+        "scope": "lexical evidence search",
+        "basis": basis,
+    }
 
 
 def _collect_plan_evidence(path: Path, feature: str, limit: int) -> list[dict[str, object]]:

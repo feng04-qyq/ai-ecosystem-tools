@@ -30,6 +30,8 @@ Most AI product pain does not come from making a model API call. It comes from t
 
 `aiec plan` is the recommended entry point. It joins task profiles, model shortlists, cost envelopes, risk controls, optional local evidence search, and follow-up commands into one AI adoption check before you write prompts, buy capacity, or launch a feature.
 
+The toolkit reports conservative confidence signals instead of pretending to prove production readiness. A `choose-model` shortlist and a `plan` readiness check are capped at 90% confidence because they still require real business evaluation, security review, vendor review, and production monitoring. `rag-search` is capped lower because it is lexical evidence search, not production retrieval.
+
 ## Tool Overview
 
 | Command | Problem it solves | Typical use |
@@ -44,6 +46,16 @@ Most AI product pain does not come from making a model API call. It comes from t
 | `aiec evalkit` | How do we seed a small AI regression set? | Generate JSONL or CSV evaluation cases |
 
 All commands run locally by default and do not require a model API key.
+
+## Confidence And Scope
+
+| Command | Confidence meaning | Hard limit |
+| --- | --- | --- |
+| `aiec choose-model` | Confidence that the shortlist fits the task profile, catalog metadata, latency preference, and known pricing | Initial shortlist only; not a replacement for real business evaluation |
+| `aiec plan` | Confidence that the pre-launch checklist has model, risk, budget, and validation coverage | Not a replacement for security review, vendor evaluation, or production monitoring |
+| `aiec rag-search` | Confidence that local lexical matches provide useful evidence anchors | Not production-grade support search, semantic retrieval, reranking, or permission filtering |
+
+The maximum confidence shown by `choose-model` and `plan` is 90%. Reaching that ceiling means the local checklist is strong; it does not mean the AI feature is ready to ship without external validation.
 
 ## Installation
 
@@ -76,6 +88,7 @@ aiec plan customer-support \
 The plan output includes:
 
 - A task-aware model shortlist with budget status.
+- A readiness confidence score with a 90% cap and explicit required next validations.
 - Pain points such as hallucination, weak citations, latency, and permission leaks.
 - A practical control for each pain point.
 - Copyable next commands for `choose-model`, `estimate-cost`, `rag-search`, and `evalkit`.
@@ -113,6 +126,8 @@ aiec choose-model rag-qa --limit 3
 
 The model ranking is not an absolute leaderboard. It is a first-pass shortlist based on task profiles, capability tags, quality tiers, latency preference, context length, and pricing. Your real evaluation set should make the final decision.
 
+`choose-model` now includes a shortlist confidence score. The score is capped at 90% because catalog-based ranking can narrow candidates, but it cannot prove production behavior.
+
 ### 5. Estimate costs across days
 
 ```bash
@@ -136,6 +151,8 @@ aiec rag-search "citation escalation" --path examples --limit 2
 ```
 
 `rag-search` is lightweight lexical retrieval for quickly finding source anchors. It is not a replacement for production vector search, reranking, access control, or citation enforcement. The command now reports the next step for no files, no hits, and successful hits.
+
+The command also reports lexical evidence confidence. Its cap is lower than `plan` and `choose-model` because lexical matches cannot prove semantic relevance or user permission correctness.
 
 ### 7. Generate eval seed cases
 

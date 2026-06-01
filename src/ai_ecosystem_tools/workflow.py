@@ -3,7 +3,14 @@ from __future__ import annotations
 from typing import Any
 
 from ai_ecosystem_tools.catalog import Catalog, Model, TaskProfile
-from ai_ecosystem_tools.scoring import rank_models
+from ai_ecosystem_tools.scoring import rank_models, shortlist_assessment
+
+PLAN_CONFIDENCE_CAP = 90
+
+PLAN_LIMITATIONS = (
+    "plan is a pre-launch checklist, not a replacement for security review.",
+    "plan is not a replacement for vendor evaluation or production monitoring.",
+)
 
 RISK_MITIGATIONS = {
     "hallucination": "Require citations, add unsupported-answer evals, and log source coverage.",
@@ -38,11 +45,13 @@ def build_adoption_plan(
 ) -> dict[str, Any]:
     task = catalog.get_task(task_id)
     ranked = rank_models(catalog.models, task, limit=limit)
+    model_assessment = shortlist_assessment(ranked, task)
     recommendations = [
         _recommendation_row(
             score.model,
             score.score,
             score.matched_strengths,
+            score.confidence_percent,
             score.cautions,
             requests_per_day,
             input_tokens,
@@ -51,6 +60,14 @@ def build_adoption_plan(
         )
         for score in ranked
     ]
+    risk_controls = _risk_controls(task)
+    readiness = _readiness_assessment(
+        model_assessment=model_assessment,
+        task=task,
+        recommendations=recommendations,
+        risk_controls=risk_controls,
+        monthly_budget=monthly_budget,
+    )
     return {
         "feature": feature,
         "task": {
@@ -66,8 +83,10 @@ def build_adoption_plan(
             "output_tokens_per_request": output_tokens,
             "monthly_budget_usd": monthly_budget,
         },
+        "readiness": readiness,
+        "limitations": list(PLAN_LIMITATIONS),
         "recommendations": recommendations,
-        "risk_controls": _risk_controls(task),
+        "risk_controls": risk_controls,
         "next_commands": _next_commands(
             task,
             feature,
@@ -83,6 +102,7 @@ def _recommendation_row(
     model: Model,
     score: float,
     matched_strengths: tuple[str, ...],
+    confidence_percent: int,
     cautions: tuple[str, ...],
     requests_per_day: int,
     input_tokens: int,
@@ -100,6 +120,7 @@ def _recommendation_row(
         "latency": model.latency_tier,
         "quality": model.quality_tier,
         "matched_strengths": list(matched_strengths),
+        "confidence_percent": confidence_percent,
         "daily_usd": None if daily_cost is None else round(daily_cost, 4),
         "monthly_usd": monthly_cost,
         "budget_status": _budget_status(monthly_cost, monthly_budget),
@@ -129,6 +150,64 @@ def _risk_controls(task: TaskProfile) -> list[dict[str, str]]:
         }
         for pain_point in pain_points
     ]
+
+
+def _readiness_assessment(
+    model_assessment: dict[str, object],
+    task: TaskProfile,
+    recommendations: list[dict[str, Any]],
+    risk_controls: list[dict[str, str]],
+    monthly_budget: float | None,
+) -> dict[str, object]:
+    priced_recommendations = [row for row in recommendations if row["monthly_usd"] is not None]
+    budget_known = monthly_budget is not None
+    within_budget = any(row["budget_status"] == "within-budget" for row in recommendations)
+    risk_coverage = _coverage(len(risk_controls), len(task.pain_points))
+    success_metric_coverage = _coverage(len(task.success_metrics), 4)
+    budget_component = 15 if budget_known and within_budget else 8 if priced_recommendations else 0
+    percent = min(
+        PLAN_CONFIDENCE_CAP,
+        round(
+            (int(model_assessment["confidence_percent"]) * 0.45)
+            + (risk_coverage * 20)
+            + (success_metric_coverage * 10)
+            + budget_component
+            + 5
+        ),
+    )
+    blockers: list[str] = []
+    if not recommendations:
+        blockers.append("no model recommendations were produced")
+    if monthly_budget is not None and not within_budget:
+        blockers.append("no recommendation is within the monthly budget")
+    if not task.success_metrics:
+        blockers.append("task profile has no success metrics")
+    return {
+        "confidence_percent": percent,
+        "confidence_cap": PLAN_CONFIDENCE_CAP,
+        "scope": "pre-launch checklist",
+        "basis": [
+            f"model shortlist confidence is {model_assessment['confidence_percent']}%",
+            f"risk controls cover {len(risk_controls)}/{len(task.pain_points)} pain points",
+            f"task profile defines {len(task.success_metrics)} success metrics",
+            "at least one recommendation is within budget"
+            if within_budget
+            else "budget fit is not proven",
+        ],
+        "blockers": blockers,
+        "required_next_validation": [
+            "run a task-specific evaluation set",
+            "complete security and privacy review",
+            "complete vendor or hosting review",
+            "monitor production latency, cost, errors, and quality drift",
+        ],
+    }
+
+
+def _coverage(matched: int, required: int) -> float:
+    if required <= 0:
+        return 1.0
+    return min(matched / required, 1.0)
 
 
 def _next_commands(
