@@ -92,8 +92,13 @@ def shortlist_assessment(scores: list[ModelScore], task: TaskProfile) -> dict[st
         or score.model.latency_tier == task.latency_preference
         for score in scores
     )
-    has_priced_candidate = any(score.model.price_known for score in scores)
-    has_low_caution_candidate = any(not score.cautions for score in scores)
+    task_matching_scores = [
+        score
+        for score in scores
+        if score.matched_strengths
+    ]
+    has_priced_candidate = any(score.model.price_known for score in task_matching_scores)
+    has_low_caution_candidate = any(not score.cautions for score in task_matching_scores)
     percent = min(
         SHORTLIST_CONFIDENCE_CAP,
         round(
@@ -125,9 +130,9 @@ def shortlist_assessment(scores: list[ModelScore], task: TaskProfile) -> dict[st
             "has a candidate matching the latency preference"
             if has_latency_candidate
             else "no candidate matches the latency preference",
-            "has public token pricing for at least one candidate"
+            "has public token pricing for at least one task-matching candidate"
             if has_priced_candidate
-            else "candidate pricing needs hosting or provider verification",
+            else "task-matching candidate pricing needs hosting or provider verification",
         ],
         "missing_strengths": missing_strengths,
         "limitations": list(CHOOSE_MODEL_LIMITATIONS),
@@ -186,7 +191,10 @@ def _confidence_basis(
         "public token pricing is represented"
         if model.price_known
         else "token pricing needs provider or hosting verification",
-        "confidence is capped at 90% because this is only an initial shortlist",
+        (
+            f"confidence is capped at {SHORTLIST_CONFIDENCE_CAP}% "
+            "because this is only an initial shortlist"
+        ),
     ]
     return tuple(basis)
 

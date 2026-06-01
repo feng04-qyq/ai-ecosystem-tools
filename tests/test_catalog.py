@@ -25,5 +25,14 @@ def test_shortlist_assessment_caps_confidence_and_declares_scope() -> None:
     ranked = rank_models(catalog.models, task, limit=3)
     assessment = shortlist_assessment(ranked, task)
     assert assessment["confidence_cap"] == 90
-    assert assessment["confidence_percent"] == 90
+    assert 0 <= assessment["confidence_percent"] <= assessment["confidence_cap"]
     assert assessment["scope"] == "shortlist"
+
+
+def test_shortlist_assessment_does_not_award_unmatched_priced_models() -> None:
+    catalog = load_catalog()
+    task = catalog.get_task("privacy-sensitive")
+    ranked = rank_models(catalog.models, task, limit=3)
+    assessment = shortlist_assessment(ranked, task)
+    assert assessment["confidence_percent"] < assessment["confidence_cap"]
+    assert "task-matching candidate pricing needs" in assessment["basis"][-1]

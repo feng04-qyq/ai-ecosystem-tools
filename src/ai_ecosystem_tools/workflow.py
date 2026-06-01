@@ -164,7 +164,10 @@ def _readiness_assessment(
     within_budget = any(row["budget_status"] == "within-budget" for row in recommendations)
     risk_coverage = _coverage(len(risk_controls), len(task.pain_points))
     success_metric_coverage = _coverage(len(task.success_metrics), 4)
-    budget_component = 15 if budget_known and within_budget else 8 if priced_recommendations else 0
+    if budget_known:
+        budget_component = 15 if within_budget else 0
+    else:
+        budget_component = 8 if priced_recommendations else 0
     percent = min(
         PLAN_CONFIDENCE_CAP,
         round(
