@@ -113,7 +113,7 @@ RAG 质量来自文档清洗、分块、召回、重排、引用约束、拒答�
 
 ## 数据维护
 
-模型目录在 [src/ai_ecosystem_tools/data/models.json](/Users/wxf/Desktop/github项目/src/ai_ecosystem_tools/data/models.json)。更新时建议同步调整：
+模型目录在 [src/ai_ecosystem_tools/data/models.json](src/ai_ecosystem_tools/data/models.json)。更新时建议同步调整：
 
 - `last_reviewed`
 - provider source URL
