@@ -1,0 +1,307 @@
+{
+  "last_reviewed": "2026-06-01",
+  "notes": [
+    "Prices and model names change often. Treat this catalog as a practical snapshot and refresh before production procurement.",
+    "Input and output prices are normalized to USD per 1M tokens when public model-level pricing is available.",
+    "Open-weight models may still carry hosting, GPU, networking, monitoring, and engineering costs."
+  ],
+  "providers": [
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "category": "frontier-api",
+      "source": "https://platform.openai.com/docs/models",
+      "models": [
+        {
+          "id": "gpt-5.5",
+          "label": "GPT-5.5",
+          "modalities": ["text", "vision", "tool-calling", "structured-output"],
+          "strengths": ["agentic-coding", "complex-reasoning", "multimodal-analysis"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 2.5,
+          "output_usd_per_1m": 15.0,
+          "latency_tier": "fast",
+          "quality_tier": 5,
+          "availability": "api"
+        },
+        {
+          "id": "gpt-5.4-mini",
+          "label": "GPT-5.4 mini",
+          "modalities": ["text", "vision", "tool-calling", "structured-output"],
+          "strengths": ["low-cost-agents", "classification", "summarization"],
+          "context_tokens": 400000,
+          "input_usd_per_1m": 0.375,
+          "output_usd_per_1m": 2.25,
+          "latency_tier": "fast",
+          "quality_tier": 4,
+          "availability": "api"
+        },
+        {
+          "id": "gpt-5.4-nano",
+          "label": "GPT-5.4 nano",
+          "modalities": ["text", "vision", "tool-calling", "structured-output"],
+          "strengths": ["low-cost", "routing", "classification"],
+          "context_tokens": 400000,
+          "input_usd_per_1m": 0.1,
+          "output_usd_per_1m": 0.625,
+          "latency_tier": "fast",
+          "quality_tier": 4,
+          "availability": "api"
+        }
+      ]
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "category": "frontier-api",
+      "source": "https://docs.anthropic.com/en/docs/about-claude/models",
+      "models": [
+        {
+          "id": "claude-opus-4-8",
+          "label": "Claude Opus 4.8",
+          "modalities": ["text", "vision", "tool-calling"],
+          "strengths": ["long-horizon-agents", "coding", "reasoning", "computer-use"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 5.0,
+          "output_usd_per_1m": 25.0,
+          "latency_tier": "medium",
+          "quality_tier": 5,
+          "availability": "api"
+        },
+        {
+          "id": "claude-sonnet-4-6",
+          "label": "Claude Sonnet 4.6",
+          "modalities": ["text", "vision", "tool-calling"],
+          "strengths": ["coding", "agents", "analysis", "balanced-production"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 3.0,
+          "output_usd_per_1m": 15.0,
+          "latency_tier": "fast",
+          "quality_tier": 5,
+          "availability": "api"
+        },
+        {
+          "id": "claude-haiku-4-5",
+          "label": "Claude Haiku 4.5",
+          "modalities": ["text", "vision", "tool-calling"],
+          "strengths": ["low-latency", "support-automation", "classification"],
+          "context_tokens": 200000,
+          "input_usd_per_1m": 1.0,
+          "output_usd_per_1m": 5.0,
+          "latency_tier": "fast",
+          "quality_tier": 4,
+          "availability": "api"
+        }
+      ]
+    },
+    {
+      "id": "google",
+      "name": "Google Gemini",
+      "category": "frontier-api",
+      "source": "https://ai.google.dev/gemini-api/docs/models",
+      "models": [
+        {
+          "id": "gemini-3.1-pro-preview",
+          "label": "Gemini 3.1 Pro Preview",
+          "modalities": ["text", "vision", "audio", "video", "tool-calling"],
+          "strengths": ["multimodal-reasoning", "large-context", "research"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 2.0,
+          "output_usd_per_1m": 12.0,
+          "latency_tier": "medium",
+          "quality_tier": 5,
+          "availability": "api"
+        },
+        {
+          "id": "gemini-3.5-flash",
+          "label": "Gemini 3.5 Flash",
+          "modalities": ["text", "vision", "audio", "video", "tool-calling"],
+          "strengths": ["agentic-coding", "multimodal", "high-throughput", "grounding"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 1.5,
+          "output_usd_per_1m": 9.0,
+          "latency_tier": "fast",
+          "quality_tier": 5,
+          "availability": "api"
+        },
+        {
+          "id": "gemini-3.1-flash-lite",
+          "label": "Gemini 3.1 Flash-Lite",
+          "modalities": ["text", "vision", "audio", "video", "tool-calling"],
+          "strengths": ["low-cost", "multimodal", "high-throughput"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 0.25,
+          "output_usd_per_1m": 1.5,
+          "latency_tier": "fast",
+          "quality_tier": 4,
+          "availability": "api"
+        }
+      ]
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI",
+      "category": "frontier-api",
+      "source": "https://docs.mistral.ai/getting-started/models/models_overview/",
+      "models": [
+        {
+          "id": "mistral-medium-3.5",
+          "label": "Mistral Medium 3.5",
+          "modalities": ["text", "tool-calling", "structured-output"],
+          "strengths": ["agentic-coding", "multilingual", "enterprise", "open-weight"],
+          "context_tokens": 128000,
+          "input_usd_per_1m": null,
+          "output_usd_per_1m": null,
+          "latency_tier": "medium",
+          "quality_tier": 4,
+          "availability": "open-weight"
+        },
+        {
+          "id": "mistral-small-4",
+          "label": "Mistral Small 4",
+          "modalities": ["text", "tool-calling"],
+          "strengths": ["open-weight", "reasoning", "coding", "low-cost"],
+          "context_tokens": 128000,
+          "input_usd_per_1m": null,
+          "output_usd_per_1m": null,
+          "latency_tier": "fast",
+          "quality_tier": 3,
+          "availability": "open-weight"
+        }
+      ]
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "category": "cost-efficient-api",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing",
+      "models": [
+        {
+          "id": "deepseek-v4-flash",
+          "label": "DeepSeek V4 Flash",
+          "modalities": ["text", "tool-calling"],
+          "strengths": ["low-cost", "coding", "chat", "reasoning"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 0.14,
+          "output_usd_per_1m": 0.28,
+          "latency_tier": "fast",
+          "quality_tier": 4,
+          "availability": "api"
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "label": "DeepSeek V4 Pro",
+          "modalities": ["text", "tool-calling"],
+          "strengths": ["reasoning", "math", "low-cost", "coding"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": 0.435,
+          "output_usd_per_1m": 0.87,
+          "latency_tier": "medium",
+          "quality_tier": 4,
+          "availability": "api"
+        }
+      ]
+    },
+    {
+      "id": "meta",
+      "name": "Meta Llama",
+      "category": "open-weight",
+      "source": "https://www.llama.com/models/",
+      "models": [
+        {
+          "id": "llama-open-weight",
+          "label": "Llama open-weight family",
+          "modalities": ["text", "vision"],
+          "strengths": ["open-weight", "self-hosting", "customization"],
+          "context_tokens": 1000000,
+          "input_usd_per_1m": null,
+          "output_usd_per_1m": null,
+          "latency_tier": "depends-on-hosting",
+          "quality_tier": 4,
+          "availability": "open-weight"
+        },
+        {
+          "id": "llama-local-rag",
+          "label": "Llama local RAG profile",
+          "modalities": ["text", "vision"],
+          "strengths": ["open-weight", "edge-rag", "long-context"],
+          "context_tokens": 10000000,
+          "input_usd_per_1m": null,
+          "output_usd_per_1m": null,
+          "latency_tier": "depends-on-hosting",
+          "quality_tier": 3,
+          "availability": "open-weight"
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "agentic-coding",
+      "label": "Agentic coding and repo repair",
+      "required_strengths": ["coding", "agentic-coding", "agents"],
+      "preferred_modalities": ["text", "tool-calling"],
+      "quality_floor": 4,
+      "latency_preference": "medium",
+      "notes": "Prioritize instruction following, tool use, code context, and review behavior over raw token price."
+    },
+    {
+      "id": "customer-support",
+      "label": "Customer support automation",
+      "required_strengths": ["low-latency", "support-automation", "classification", "low-cost"],
+      "preferred_modalities": ["text", "tool-calling"],
+      "quality_floor": 3,
+      "latency_preference": "fast",
+      "notes": "Use cheap fast models for routing, retrieval-grounded answers, and escalation detection."
+    },
+    {
+      "id": "multimodal-research",
+      "label": "Multimodal research and document analysis",
+      "required_strengths": ["multimodal-reasoning", "large-context", "research", "multimodal-analysis"],
+      "preferred_modalities": ["text", "vision"],
+      "quality_floor": 4,
+      "latency_preference": "medium",
+      "notes": "Long context helps, but retrieval and citation audit still matter."
+    },
+    {
+      "id": "rag-qa",
+      "label": "RAG question answering",
+      "required_strengths": ["low-cost", "balanced-production", "large-context"],
+      "preferred_modalities": ["text", "structured-output"],
+      "quality_floor": 3,
+      "latency_preference": "fast",
+      "notes": "The retrieval pipeline and evaluation set usually dominate the model choice."
+    },
+    {
+      "id": "privacy-sensitive",
+      "label": "Privacy-sensitive local or controlled deployment",
+      "required_strengths": ["open-weight", "self-hosting", "customization"],
+      "preferred_modalities": ["text"],
+      "quality_floor": 3,
+      "latency_preference": "depends-on-hosting",
+      "notes": "Prefer open-weight or private cloud deployment when data residency is the main constraint."
+    }
+  ],
+  "signals": [
+    {
+      "name": "Frontier APIs are product infrastructure",
+      "summary": "The leading API providers are converging on long context, multimodal input, structured output, tool calling, and agent runtime support.",
+      "implication": "Model choice should be task-routed rather than provider-loyal."
+    },
+    {
+      "name": "Cost control moved into architecture",
+      "summary": "Small and fast models are good enough for routing, extraction, first-pass support, and guardrail checks.",
+      "implication": "A practical stack often uses one strong model plus one or more cheap models."
+    },
+    {
+      "name": "Open-weight models are strategic",
+      "summary": "Open-weight models are increasingly viable for privacy-sensitive RAG, customization, and predictable workloads.",
+      "implication": "Self-hosting should be evaluated as an operations tradeoff, not a default."
+    },
+    {
+      "name": "Evaluation is the bottleneck",
+      "summary": "Teams can call models easily; they struggle to know whether behavior improved.",
+      "implication": "Every AI feature needs small gold sets, regression prompts, and cost/latency tracking."
+    }
+  ]
+}
