@@ -33,6 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--format", choices=["table", "json"], default="table")
     scan.set_defaults(func=cmd_scan)
 
+    tasks = subparsers.add_parser("tasks", help="List built-in task profiles.")
+    tasks.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    tasks.set_defaults(func=cmd_tasks)
+
     choose = subparsers.add_parser("choose-model", help="Rank models for a product task.")
     choose.add_argument("task", help="Task id, for example: agentic-coding, rag-qa")
     choose.add_argument("--limit", type=int, default=5)
@@ -104,6 +108,40 @@ def cmd_scan(args: argparse.Namespace) -> int:
             for model in catalog.models
         ],
     )
+    return 0
+
+
+def cmd_tasks(args: argparse.Namespace) -> int:
+    catalog = load_catalog()
+    rows = [
+        {
+            "task": task.id,
+            "label": task.label,
+            "quality_floor": task.quality_floor,
+            "latency": task.latency_preference,
+            "strengths": ",".join(task.required_strengths),
+            "notes": task.notes,
+        }
+        for task in catalog.tasks
+    ]
+    if args.format == "json":
+        print_json(rows)
+    elif args.format == "csv":
+        print_csv(rows)
+    else:
+        print_table(
+            ["Task", "Label", "Quality", "Latency", "Required strengths"],
+            [
+                [
+                    row["task"],
+                    row["label"],
+                    row["quality_floor"],
+                    row["latency"],
+                    row["strengths"].replace(",", ", "),
+                ]
+                for row in rows
+            ],
+        )
     return 0
 
 
