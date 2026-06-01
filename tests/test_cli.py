@@ -34,6 +34,22 @@ def test_choose_model_json_command(capsys) -> None:
     output = json.loads(capsys.readouterr().out)
     assert exit_code == 0
     assert len(output["recommendations"]) == 1
+    assert output["assessment"]["confidence_cap"] == 90
+    assert output["assessment"]["scope"] == "shortlist"
+    assert "not a replacement for real business evaluation" in output["assessment"][
+        "limitations"
+    ][0]
+    assert output["recommendations"][0]["confidence_percent"] <= 90
+
+
+def test_choose_model_privacy_assessment_does_not_use_unmatched_priced_models(
+    capsys,
+) -> None:
+    exit_code = main(["choose-model", "privacy-sensitive", "--limit", "3", "--format", "json"])
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert output["assessment"]["confidence_percent"] < output["assessment"]["confidence_cap"]
+    assert "task-matching candidate pricing needs" in output["assessment"]["basis"][-1]
 
 
 def test_estimate_cost_supports_days(capsys) -> None:
@@ -103,6 +119,50 @@ def test_plan_json_includes_workflow_sections(capsys) -> None:
     assert output["risk_controls"]
     assert output["next_commands"]
     assert "evidence" in output
+    assert output["readiness"]["confidence_cap"] == 90
+    assert output["readiness"]["scope"] == "pre-launch checklist"
+    assert "production latency" in output["readiness"]["required_next_validation"][-1]
+    assert "not a replacement for security review" in output["limitations"][0]
+
+
+def test_plan_with_over_budget_options_withholds_budget_credit(capsys) -> None:
+    exit_code = main(
+        [
+            "plan",
+            "customer-support",
+            "--feature",
+            "Support bot",
+            "--requests",
+            "100",
+            "--monthly-budget",
+            "0.001",
+            "--format",
+            "json",
+        ]
+    )
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert "no recommendation is within the monthly budget" in output["readiness"]["blockers"]
+    assert output["readiness"]["confidence_percent"] < output["readiness"]["confidence_cap"]
+    assert "budget fit is not proven" in output["readiness"]["basis"]
+
+
+def test_rag_search_json_reports_lexical_confidence_and_limits(capsys) -> None:
+    exit_code = main(
+        [
+            "rag-search",
+            "citation escalation",
+            "--path",
+            "examples",
+            "--format",
+            "json",
+        ]
+    )
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert output["confidence"]["scope"] == "lexical evidence search"
+    assert output["confidence"]["confidence_cap"] == 70
+    assert "not production-grade support search" in output["limitations"][0]
 
 
 def test_positive_integer_validation_rejects_negative_limit(capsys) -> None:

@@ -30,6 +30,8 @@ aiec evalkit --profile customer-support --feature "Support bot" --task "Answer w
 
 `aiec plan` 是推荐入口。它会把任务画像、模型短名单、成本预算、风险控制、本地证据搜索和下一步命令串起来，帮助你在写 Prompt 或采购模型前先完成一次 AI 功能上线检查。
 
+工具会输出保守的可信度信号，而不是假装证明生产可用。`choose-model` 初筛和 `plan` 上线前检查的可信度上限是 90%，因为它们仍然需要真实业务评测、安全评审、供应商评估和生产监控。`rag-search` 的上限更低，因为它只是词法证据搜索，不是生产级检索。
+
 ## 工具概览
 
 | 命令 | 解决的问题 | 典型场景 |
@@ -44,6 +46,16 @@ aiec evalkit --profile customer-support --feature "Support bot" --task "Answer w
 | `aiec evalkit` | 如何开始建立 AI 功能评测集？ | 生成 JSONL/CSV 种子用例 |
 
 所有命令默认离线运行，不需要任何模型 API key。
+
+## 可信度与边界
+
+| 命令 | 可信度含义 | 硬边界 |
+| --- | --- | --- |
+| `aiec choose-model` | 说明模型短名单与任务画像、目录元数据、延迟偏好和已知价格的匹配程度 | 只是初筛工具，不替代真实业务评测 |
+| `aiec plan` | 说明上线前检查清单是否覆盖模型、风险、预算和验证路径 | 不替代安全评审、供应商评估或生产监控 |
+| `aiec rag-search` | 说明本地词法命中是否能提供有用的证据锚点 | 不替代生产级支持搜索、语义检索、重排或权限过滤 |
+
+`choose-model` 和 `plan` 的最高可信度是 90%。达到这个上限只代表本地清单足够强，不代表 AI 功能可以跳过外部验证直接上线。
 
 ## 安装
 
@@ -76,6 +88,7 @@ aiec plan customer-support \
 输出会包含：
 
 - 推荐模型短名单和预算状态。
+- 带 90% 上限的 readiness confidence，以及必须继续完成的验证项。
 - 与任务相关的痛点，例如 hallucination、weak-citations、latency、permission-leaks。
 - 每个痛点对应的控制措施。
 - 下一步可复制执行的命令，包括 `choose-model`、`estimate-cost`、`rag-search` 和 `evalkit`。
@@ -113,6 +126,8 @@ aiec choose-model rag-qa --limit 3
 
 模型推荐不是绝对排行榜。它基于任务画像、能力标签、质量层级、延迟偏好、上下文长度和价格做初筛，最终仍应通过你的真实评测集验证。
 
+`choose-model` 会输出短名单可信度。这个分数最高只到 90%，因为基于目录的排序能缩小候选范围，但不能证明生产行为。
+
 ### 5. 估算成本
 
 ```bash
@@ -136,6 +151,8 @@ aiec rag-search "citation escalation" --path examples --limit 2
 ```
 
 `rag-search` 是轻量词法检索，适合快速找资料锚点。它不会替代生产级向量库、重排、权限过滤或引用约束。输出会提示下一步：无文件、无命中或把强证据缺口转成评测用例。
+
+命令也会输出词法证据可信度。它的上限低于 `plan` 和 `choose-model`，因为词法命中不能证明语义相关性或用户权限正确性。
 
 ### 7. 生成评测集种子
 
