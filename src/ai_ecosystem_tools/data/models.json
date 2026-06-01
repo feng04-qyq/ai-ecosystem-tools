@@ -35,18 +35,6 @@
           "latency_tier": "fast",
           "quality_tier": 4,
           "availability": "api"
-        },
-        {
-          "id": "gpt-5.4-nano",
-          "label": "GPT-5.4 nano",
-          "modalities": ["text", "vision", "tool-calling", "structured-output"],
-          "strengths": ["low-cost", "routing", "classification"],
-          "context_tokens": 400000,
-          "input_usd_per_1m": 0.1,
-          "output_usd_per_1m": 0.625,
-          "latency_tier": "fast",
-          "quality_tier": 4,
-          "availability": "api"
         }
       ]
     },
