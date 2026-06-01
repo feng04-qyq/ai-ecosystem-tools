@@ -1,4 +1,24 @@
+import json
+
+import pytest
+
 from ai_ecosystem_tools.cli import main
+
+
+def test_models_command_lists_catalog(capsys) -> None:
+    exit_code = main(["models", "--provider", "deepseek", "--format", "csv"])
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert "deepseek-v4-flash" in output
+    assert "DeepSeek" in output
+
+
+def test_models_command_rejects_unknown_provider(capsys) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main(["models", "--provider", "missing-provider"])
+    captured = capsys.readouterr()
+    assert exc_info.value.code == 2
+    assert "No models matched provider filter" in captured.err
 
 
 def test_tasks_command_lists_profiles(capsys) -> None:
@@ -11,6 +31,114 @@ def test_tasks_command_lists_profiles(capsys) -> None:
 
 def test_choose_model_json_command(capsys) -> None:
     exit_code = main(["choose-model", "customer-support", "--limit", "1", "--format", "json"])
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert len(output["recommendations"]) == 1
+
+
+def test_estimate_cost_supports_days(capsys) -> None:
+    exit_code = main(
+        [
+            "estimate-cost",
+            "--model",
+            "gpt-5.4-mini",
+            "--input-tokens",
+            "1000",
+            "--output-tokens",
+            "1000",
+            "--requests",
+            "10",
+            "--days",
+            "30",
+            "--format",
+            "json",
+        ]
+    )
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert output[0]["days"] == 30
+    assert output[0]["requests"] == 300
+
+
+def test_plan_command_links_tools(capsys) -> None:
+    exit_code = main(
+        [
+            "plan",
+            "customer-support",
+            "--feature",
+            "Support bot",
+            "--requests",
+            "100",
+            "--monthly-budget",
+            "50",
+        ]
+    )
     output = capsys.readouterr().out
     assert exit_code == 0
-    assert "recommendations" in output
+    assert "AI adoption plan: Support bot" in output
+    assert "aiec choose-model customer-support" in output
+    assert "aiec evalkit --profile customer-support" in output
+
+
+def test_plan_json_includes_workflow_sections(capsys) -> None:
+    exit_code = main(
+        [
+            "plan",
+            "rag-qa",
+            "--feature",
+            "Citation bot",
+            "--path",
+            "examples",
+            "--limit",
+            "2",
+            "--format",
+            "json",
+        ]
+    )
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert output["task"]["id"] == "rag-qa"
+    assert output["recommendations"]
+    assert output["traffic"]["requests_per_day"] == 10_000
+    assert output["risk_controls"]
+    assert output["next_commands"]
+    assert "evidence" in output
+
+
+def test_positive_integer_validation_rejects_negative_limit(capsys) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main(["choose-model", "rag-qa", "--limit", "-1"])
+    captured = capsys.readouterr()
+    assert exc_info.value.code == 2
+    assert "must be a positive integer" in captured.err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [
+            "estimate-cost",
+            "--input-tokens",
+            "0",
+            "--output-tokens",
+            "100",
+        ],
+        [
+            "evalkit",
+            "--feature",
+            "Support bot",
+            "--task",
+            "Answer with citations",
+            "--count",
+            "0",
+            "--output",
+            "tmp.jsonl",
+        ],
+    ],
+)
+def test_positive_integer_validation_rejects_zero_values(argv, capsys) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main(argv)
+    captured = capsys.readouterr()
+    assert exc_info.value.code == 2
+    assert "must be a positive integer" in captured.err

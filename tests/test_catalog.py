@@ -6,6 +6,8 @@ def test_catalog_loads_models_and_tasks() -> None:
     catalog = load_catalog()
     assert len(catalog.models) >= 5
     assert catalog.get_task("rag-qa").label == "RAG question answering"
+    assert "hallucination" in catalog.get_task("customer-support").pain_points
+    assert catalog.get_task("rag-qa").success_metrics
 
 
 def test_model_ranking_returns_requested_limit() -> None:

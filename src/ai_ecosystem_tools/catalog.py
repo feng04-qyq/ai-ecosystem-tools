@@ -46,6 +46,8 @@ class TaskProfile:
     quality_floor: int
     latency_preference: str
     notes: str
+    pain_points: tuple[str, ...]
+    success_metrics: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,8 @@ def parse_catalog(raw: dict[str, Any]) -> Catalog:
             quality_floor=int(task["quality_floor"]),
             latency_preference=task["latency_preference"],
             notes=task["notes"],
+            pain_points=tuple(task.get("pain_points", ())),
+            success_metrics=tuple(task.get("success_metrics", ())),
         )
         for task in raw["tasks"]
     )
