@@ -9,6 +9,7 @@ from ai_ecosystem_tools.evalkit import build_eval_cases
 from ai_ecosystem_tools.rag import collect_paths, load_chunks, search
 from ai_ecosystem_tools.rendering import print_csv, print_json, print_table
 from ai_ecosystem_tools.scoring import rank_models
+from ai_ecosystem_tools.workflow import build_adoption_plan
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -37,17 +38,23 @@ def build_parser() -> argparse.ArgumentParser:
     tasks.add_argument("--format", choices=["table", "json", "csv"], default="table")
     tasks.set_defaults(func=cmd_tasks)
 
+    models = subparsers.add_parser("models", help="List model catalog entries.")
+    models.add_argument("--provider", help="Filter by provider id or name.")
+    models.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    models.set_defaults(func=cmd_models)
+
     choose = subparsers.add_parser("choose-model", help="Rank models for a product task.")
     choose.add_argument("task", help="Task id, for example: agentic-coding, rag-qa")
-    choose.add_argument("--limit", type=int, default=5)
+    choose.add_argument("--limit", type=positive_int, default=5)
     choose.add_argument("--format", choices=["table", "json", "csv"], default="table")
     choose.set_defaults(func=cmd_choose_model)
 
     cost = subparsers.add_parser("estimate-cost", help="Estimate model API token costs.")
     cost.add_argument("--model", help="Specific model id. If omitted, all priced models are shown.")
-    cost.add_argument("--input-tokens", type=int, required=True)
-    cost.add_argument("--output-tokens", type=int, required=True)
-    cost.add_argument("--requests", type=int, default=1)
+    cost.add_argument("--input-tokens", type=positive_int, required=True)
+    cost.add_argument("--output-tokens", type=positive_int, required=True)
+    cost.add_argument("--requests", type=positive_int, default=1)
+    cost.add_argument("--days", type=positive_int, default=1)
     cost.add_argument("--format", choices=["table", "json", "csv"], default="table")
     cost.set_defaults(func=cmd_estimate_cost)
 
@@ -55,8 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     rag.add_argument("query")
     rag.add_argument("--path", type=Path, default=Path("."))
     rag.add_argument("--ext", default=".md,.txt,.py,.ts,.tsx,.js,.json")
-    rag.add_argument("--limit", type=int, default=5)
-    rag.add_argument("--chunk-chars", type=int, default=900)
+    rag.add_argument("--limit", type=positive_int, default=5)
+    rag.add_argument("--chunk-chars", type=positive_int, default=900)
     rag.add_argument("--format", choices=["table", "json"], default="table")
     rag.set_defaults(func=cmd_rag_search)
 
@@ -66,12 +73,48 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evalkit.add_argument("--feature", required=True)
     evalkit.add_argument("--task", required=True)
-    evalkit.add_argument("--count", type=int, default=10)
+    evalkit.add_argument("--profile", help="Task profile id used to seed risk areas.")
+    evalkit.add_argument("--count", type=positive_int, default=10)
     evalkit.add_argument("--output", type=Path, required=True)
     evalkit.add_argument("--format", choices=["jsonl", "csv"], default="jsonl")
     evalkit.set_defaults(func=cmd_evalkit)
 
+    plan = subparsers.add_parser(
+        "plan",
+        help="Link scan, model choice, cost, RAG, and evals into one adoption plan.",
+    )
+    plan.add_argument("task", help="Task id, for example: customer-support, rag-qa")
+    plan.add_argument("--feature", default="AI feature")
+    plan.add_argument("--requests", type=positive_int, default=10_000)
+    plan.add_argument("--input-tokens", type=positive_int, default=1200)
+    plan.add_argument("--output-tokens", type=positive_int, default=300)
+    plan.add_argument("--monthly-budget", type=positive_float)
+    plan.add_argument("--path", type=Path, help="Optional local docs path for evidence search.")
+    plan.add_argument("--limit", type=positive_int, default=3)
+    plan.add_argument("--format", choices=["table", "json"], default="table")
+    plan.set_defaults(func=cmd_plan)
+
     return parser
+
+
+def positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
+def positive_float(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive number") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a positive number")
+    return parsed
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
@@ -120,6 +163,7 @@ def cmd_tasks(args: argparse.Namespace) -> int:
             "quality_floor": task.quality_floor,
             "latency": task.latency_preference,
             "strengths": ",".join(task.required_strengths),
+            "pain_points": ",".join(task.pain_points),
             "notes": task.notes,
         }
         for task in catalog.tasks
@@ -130,12 +174,60 @@ def cmd_tasks(args: argparse.Namespace) -> int:
         print_csv(rows)
     else:
         print_table(
-            ["Task", "Label", "Quality", "Latency", "Required strengths"],
+            ["Task", "Label", "Quality", "Latency", "Pain points"],
             [
                 [
                     row["task"],
                     row["label"],
                     row["quality_floor"],
+                    row["latency"],
+                    row["pain_points"].replace(",", ", ") or "-",
+                ]
+                for row in rows
+            ],
+        )
+    return 0
+
+
+def cmd_models(args: argparse.Namespace) -> int:
+    catalog = load_catalog()
+    provider_filter = args.provider.lower() if args.provider else None
+    models = [
+        model
+        for model in catalog.models
+        if provider_filter is None
+        or provider_filter in model.provider_id.lower()
+        or provider_filter in model.provider_name.lower()
+    ]
+    rows = [
+        {
+            "model": model.id,
+            "label": model.label,
+            "provider": model.provider_name,
+            "category": model.provider_category,
+            "context": model.context_tokens,
+            "price": _price_label(model.input_usd_per_1m, model.output_usd_per_1m),
+            "latency": model.latency_tier,
+            "strengths": ",".join(model.strengths[:4]),
+        }
+        for model in models
+    ]
+    if provider_filter and not rows:
+        raise ValueError(f"No models matched provider filter: {args.provider}")
+    if args.format == "json":
+        print_json(rows)
+    elif args.format == "csv":
+        print_csv(rows)
+    else:
+        print_table(
+            ["Model", "Provider", "Category", "Context", "Price", "Latency", "Strengths"],
+            [
+                [
+                    row["model"],
+                    row["provider"],
+                    row["category"],
+                    row["context"],
+                    row["price"],
                     row["latency"],
                     row["strengths"].replace(",", ", "),
                 ]
@@ -201,8 +293,9 @@ def cmd_choose_model(args: argparse.Namespace) -> int:
 def cmd_estimate_cost(args: argparse.Namespace) -> int:
     catalog = load_catalog()
     models = [catalog.get_model(args.model)] if args.model else list(catalog.models)
-    input_tokens = args.input_tokens * args.requests
-    output_tokens = args.output_tokens * args.requests
+    total_requests = args.requests * args.days
+    input_tokens = args.input_tokens * total_requests
+    output_tokens = args.output_tokens * total_requests
     rows = []
     for model in models:
         cost = model.estimated_cost(input_tokens, output_tokens)
@@ -212,7 +305,8 @@ def cmd_estimate_cost(args: argparse.Namespace) -> int:
                     {
                         "model": model.id,
                         "provider": model.provider_name,
-                        "requests": args.requests,
+                        "requests": total_requests,
+                        "days": args.days,
                         "estimated_usd": "unknown",
                         "note": "open-weight or missing token price",
                     }
@@ -222,7 +316,8 @@ def cmd_estimate_cost(args: argparse.Namespace) -> int:
             {
                 "model": model.id,
                 "provider": model.provider_name,
-                "requests": args.requests,
+                "requests": total_requests,
+                "days": args.days,
                 "estimated_usd": round(cost, 6),
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
@@ -234,11 +329,12 @@ def cmd_estimate_cost(args: argparse.Namespace) -> int:
         print_csv(rows)
     else:
         print_table(
-            ["Model", "Provider", "Requests", "Input tokens", "Output tokens", "Estimated USD"],
+            ["Model", "Provider", "Days", "Requests", "Input tokens", "Output tokens", "USD"],
             [
                 [
                     row["model"],
                     row["provider"],
+                    row.get("days", args.days),
                     row["requests"],
                     row.get("input_tokens", "-"),
                     row.get("output_tokens", "-"),
@@ -251,8 +347,6 @@ def cmd_estimate_cost(args: argparse.Namespace) -> int:
 
 
 def cmd_rag_search(args: argparse.Namespace) -> int:
-    if args.limit <= 0:
-        raise ValueError("--limit must be greater than zero")
     extensions = tuple(ext.strip() for ext in args.ext.split(",") if ext.strip())
     paths = collect_paths(args.path, extensions)
     chunks = load_chunks(paths, chunk_chars=args.chunk_chars)
@@ -267,21 +361,88 @@ def cmd_rag_search(args: argparse.Namespace) -> int:
         for hit in hits
     ]
     if args.format == "json":
-        print_json({"query": args.query, "searched_files": len(paths), "hits": rows})
+        print_json(
+            {
+                "query": args.query,
+                "searched_files": len(paths),
+                "chunks": len(chunks),
+                "hits": rows,
+                "next_step": _rag_next_step(paths, rows),
+            }
+        )
     else:
         print(f"Searched {len(paths)} files, {len(chunks)} chunks")
-        print_table(
-            ["Path", "Chunk", "Score", "Snippet"],
-            [[r["path"], r["chunk"], r["score"], r["snippet"]] for r in rows],
-        )
+        if rows:
+            print_table(
+                ["Path", "Chunk", "Score", "Snippet"],
+                [[r["path"], r["chunk"], r["score"], r["snippet"]] for r in rows],
+            )
+        print(f"Next: {_rag_next_step(paths, rows)}")
     return 0
 
 
 def cmd_evalkit(args: argparse.Namespace) -> int:
-    if args.count <= 0:
-        raise ValueError("--count must be greater than zero")
-    build_eval_cases(args.feature, args.task, args.count, args.output, args.format)
+    pain_points: tuple[str, ...] = ()
+    if args.profile:
+        pain_points = load_catalog().get_task(args.profile).pain_points
+    build_eval_cases(args.feature, args.task, args.count, args.output, args.format, pain_points)
     print(f"Wrote {args.count} {args.format} eval cases to {args.output}")
+    return 0
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    catalog = load_catalog()
+    plan = build_adoption_plan(
+        catalog=catalog,
+        task_id=args.task,
+        feature=args.feature,
+        requests_per_day=args.requests,
+        input_tokens=args.input_tokens,
+        output_tokens=args.output_tokens,
+        limit=args.limit,
+        monthly_budget=args.monthly_budget,
+    )
+    evidence = _collect_plan_evidence(args.path, args.feature, args.limit) if args.path else []
+    plan["evidence"] = evidence
+    if args.format == "json":
+        print_json(plan)
+        return 0
+    print(f"AI adoption plan: {plan['feature']}")
+    print(f"Task: {plan['task']['label']}")
+    print(f"Pain points: {', '.join(plan['task']['pain_points']) or '-'}")
+    print()
+    print_table(
+        ["Rank", "Model", "Provider", "Score", "Daily USD", "Monthly USD", "Budget", "Cautions"],
+        [
+            [
+                index,
+                row["model"],
+                row["provider"],
+                row["score"],
+                _money_label(row["daily_usd"]),
+                _money_label(row["monthly_usd"]),
+                row["budget_status"],
+                "; ".join(row["cautions"]) or "-",
+            ]
+            for index, row in enumerate(plan["recommendations"], start=1)
+        ],
+    )
+    print()
+    print_table(
+        ["Pain point", "Control"],
+        [[row["pain_point"], row["control"]] for row in plan["risk_controls"]],
+    )
+    print()
+    print_table(
+        ["Step", "Command", "Why"],
+        [[row["step"], row["command"], row["why"]] for row in plan["next_commands"]],
+    )
+    if evidence:
+        print()
+        print_table(
+            ["Path", "Chunk", "Score", "Snippet"],
+            [[row["path"], row["chunk"], row["score"], row["snippet"]] for row in evidence],
+        )
     return 0
 
 
@@ -289,6 +450,35 @@ def _price_label(input_price: float | None, output_price: float | None) -> str:
     if input_price is None or output_price is None:
         return "hosting cost"
     return f"${input_price:g}/${output_price:g}"
+
+
+def _money_label(value: float | None) -> str:
+    if value is None:
+        return "unknown"
+    return f"${value:g}"
+
+
+def _rag_next_step(paths: list[Path], rows: list[dict[str, object]]) -> str:
+    if not paths:
+        return "No files matched --path/--ext. Check the path or add document extensions."
+    if not rows:
+        return "No hits found. Try a broader query or index the missing source docs."
+    return "Review snippets, then convert the strongest source gaps into evalkit cases."
+
+
+def _collect_plan_evidence(path: Path, feature: str, limit: int) -> list[dict[str, object]]:
+    paths = collect_paths(path, (".md", ".txt", ".py", ".ts", ".tsx", ".js", ".json"))
+    chunks = load_chunks(paths)
+    hits = search(chunks, feature, limit=limit)
+    return [
+        {
+            "path": str(hit.path),
+            "chunk": hit.index,
+            "score": hit.score,
+            "snippet": hit.snippet,
+        }
+        for hit in hits
+    ]
 
 
 if __name__ == "__main__":

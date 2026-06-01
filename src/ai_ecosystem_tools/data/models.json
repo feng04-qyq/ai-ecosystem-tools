@@ -231,7 +231,14 @@
       "preferred_modalities": ["text", "tool-calling"],
       "quality_floor": 4,
       "latency_preference": "medium",
-      "notes": "Prioritize instruction following, tool use, code context, and review behavior over raw token price."
+      "notes": "Prioritize instruction following, tool use, code context, and review behavior over raw token price.",
+      "pain_points": ["tool-errors", "eval-drift", "cost-spikes", "stale-knowledge"],
+      "success_metrics": [
+        "patch applies cleanly",
+        "tests pass",
+        "review comments are actionable",
+        "token cost per completed task is tracked"
+      ]
     },
     {
       "id": "customer-support",
@@ -240,7 +247,14 @@
       "preferred_modalities": ["text", "tool-calling"],
       "quality_floor": 3,
       "latency_preference": "fast",
-      "notes": "Use cheap fast models for routing, retrieval-grounded answers, and escalation detection."
+      "notes": "Use cheap fast models for routing, retrieval-grounded answers, and escalation detection.",
+      "pain_points": ["hallucination", "weak-citations", "latency", "permission-leaks", "cost-spikes"],
+      "success_metrics": [
+        "correct escalation rate",
+        "grounded answer rate",
+        "p95 latency",
+        "cost per resolved ticket"
+      ]
     },
     {
       "id": "multimodal-research",
@@ -249,7 +263,14 @@
       "preferred_modalities": ["text", "vision"],
       "quality_floor": 4,
       "latency_preference": "medium",
-      "notes": "Long context helps, but retrieval and citation audit still matter."
+      "notes": "Long context helps, but retrieval and citation audit still matter.",
+      "pain_points": ["hallucination", "weak-citations", "stale-knowledge", "cost-spikes"],
+      "success_metrics": [
+        "citation faithfulness",
+        "document coverage",
+        "analysis completeness",
+        "reviewer acceptance rate"
+      ]
     },
     {
       "id": "rag-qa",
@@ -258,7 +279,14 @@
       "preferred_modalities": ["text", "structured-output"],
       "quality_floor": 3,
       "latency_preference": "fast",
-      "notes": "The retrieval pipeline and evaluation set usually dominate the model choice."
+      "notes": "The retrieval pipeline and evaluation set usually dominate the model choice.",
+      "pain_points": ["weak-citations", "hallucination", "permission-leaks", "eval-drift"],
+      "success_metrics": [
+        "answer faithfulness",
+        "source recall",
+        "unsupported-answer refusal rate",
+        "retrieval latency"
+      ]
     },
     {
       "id": "privacy-sensitive",
@@ -267,7 +295,14 @@
       "preferred_modalities": ["text"],
       "quality_floor": 3,
       "latency_preference": "depends-on-hosting",
-      "notes": "Prefer open-weight or private cloud deployment when data residency is the main constraint."
+      "notes": "Prefer open-weight or private cloud deployment when data residency is the main constraint.",
+      "pain_points": ["privacy", "permission-leaks", "cost-spikes", "tool-errors"],
+      "success_metrics": [
+        "data residency compliance",
+        "access-control test pass rate",
+        "hosting cost per 1M tokens",
+        "incident-free deployment days"
+      ]
     }
   ],
   "signals": [
